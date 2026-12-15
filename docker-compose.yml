@@ -147,7 +147,7 @@ services:
   alertmanager:
     image: prom/alertmanager:latest
     container_name: sre-alertmanager
-    user: "127.0.0.1:0:0"
+    user: "0:0"
     command:
       - "--config.file=/etc/alertmanager/alertmanager.yml"
       - "--storage.path=/data"

@@ -27,3 +27,8 @@ jobs:
         run: docker run --rm --entrypoint /bin/promtool -v "$PWD:/work" -w /work prom/prometheus:v3.5.0 test rules homework/hw3/alerts.test.yml
       - name: Check Alertmanager configuration
         run: docker run --rm --entrypoint /bin/amtool -v "$PWD/alertmanager:/etc/alertmanager" prom/alertmanager:v0.28.1 check-config /etc/alertmanager/alertmanager.yml
+
+      - name: Check page and ticket routes
+        run: |
+          docker run --rm --entrypoint /bin/amtool -v "$PWD/alertmanager:/etc/alertmanager" prom/alertmanager:v0.28.1 config routes test --config.file=/etc/alertmanager/alertmanager.yml --verify.receivers=oncall-webhook alertname=CheckoutPaymentsFailing service=backend severity=critical
+          docker run --rm --entrypoint /bin/amtool -v "$PWD/alertmanager:/etc/alertmanager" prom/alertmanager:v0.28.1 config routes test --config.file=/etc/alertmanager/alertmanager.yml --verify.receivers=ticket-webhook alertname=CheckoutCardsDeclined service=backend severity=warning
