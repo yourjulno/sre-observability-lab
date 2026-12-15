@@ -1,0 +1,11 @@
+# Minimal live experiment: no frontend/Grafana/Collector needed for exported evidence.
+services:
+  backend:
+    environment:
+      OTLP_ENDPOINT: tempo:4318
+  payment:
+    environment:
+      OTLP_ENDPOINT: tempo:4318
+  recommendations:
+    environment:
+      OTLP_ENDPOINT: tempo:4318

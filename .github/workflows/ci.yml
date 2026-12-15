@@ -1,0 +1,34 @@
+name: Checkout metrics and alerts
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: cd backend && go test ./... && go build ./...
+  alerting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: alertreceiver/go.mod
+          cache: false
+      - run: cd alertreceiver && go test ./...
+      - name: Check PromQL and alert behavior
+        run: docker run --rm --entrypoint /bin/promtool -v "$PWD:/work" -w /work prom/prometheus:v3.5.0 test rules homework/hw3/alerts.test.yml
+      - name: Check Alertmanager configuration
+        run: docker run --rm --entrypoint /bin/amtool -v "$PWD/alertmanager:/etc/alertmanager" prom/alertmanager:v0.28.1 check-config /etc/alertmanager/alertmanager.yml
+
+      - name: Check page and ticket routes
+        run: |
+          docker run --rm --entrypoint /bin/amtool -v "$PWD/alertmanager:/etc/alertmanager" prom/alertmanager:v0.28.1 config routes test --config.file=/etc/alertmanager/alertmanager.yml --verify.receivers=oncall-webhook alertname=CheckoutPaymentsFailing service=backend severity=critical
+          docker run --rm --entrypoint /bin/amtool -v "$PWD/alertmanager:/etc/alertmanager" prom/alertmanager:v0.28.1 config routes test --config.file=/etc/alertmanager/alertmanager.yml --verify.receivers=ticket-webhook alertname=CheckoutCardsDeclined service=backend severity=warning

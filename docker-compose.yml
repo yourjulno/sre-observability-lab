@@ -7,7 +7,7 @@ services:
     image: nginx:1.27-alpine
     container_name: sre-gateway
     ports:
-      - "8080:80"
+      - "127.0.0.1:18080:80"
     volumes:
       - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
@@ -37,7 +37,7 @@ services:
       OTLP_ENDPOINT: "otel-collector:4318"
       LOG_LEVEL: "info"
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     depends_on:
       postgres:
         condition: service_healthy
@@ -62,7 +62,7 @@ services:
       RATE_LIMIT_RPS: "0"       # 0 = лимитер выключен
       RATE_LIMIT_BURST: "1"
     ports:
-      - "8082:8082"
+      - "127.0.0.1:8082:8082"
     networks: [sre-lab]
 
   # ── 4b. Payment (Go, оплата заказа — вторая "хрупкая" зависимость) ────
@@ -81,7 +81,7 @@ services:
       CHAOS_STAGE: "bank"
       CHAOS_FAIL_KIND: "card_declined"
     ports:
-      - "8083:8083"
+      - "127.0.0.1:8083:8083"
     depends_on:
       postgres:
         condition: service_healthy
@@ -99,7 +99,7 @@ services:
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
       - pgdata:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U sre -d store"]
       interval: 5s
@@ -121,7 +121,7 @@ services:
       - ./victoriametrics/scrape.yml:/etc/vm/scrape.yml:ro
       - vmdata:/storage
     ports:
-      - "8428:8428"   # UI/API VictoriaMetrics (vmui, /targets)
+      - "127.0.0.1:8428:8428"   # UI/API VictoriaMetrics (vmui, /targets)
     networks: [sre-lab]
 
   # ── 6b. vmalert: выполняет алерты по метрикам против VictoriaMetrics ──
@@ -137,7 +137,7 @@ services:
     volumes:
       - ./vmalert/alerts.yml:/etc/vmalert/alerts.yml:ro
     ports:
-      - "8880:8880"   # UI vmalert (+ /api/v1/rules, /-/rules)
+      - "127.0.0.1:8880:8880"   # UI vmalert (+ /api/v1/rules, /-/rules)
     depends_on:
       - victoriametrics
       - alertmanager
@@ -157,7 +157,7 @@ services:
       - ./alertmanager/template.tmpl:/etc/alertmanager/template.tmpl:ro
       - amdata:/data
     ports:
-      - "9093:9093"   # UI/API Alertmanager
+      - "127.0.0.1:9093:9093"   # UI/API Alertmanager
     depends_on:
       alertreceiver:
         condition: service_started
@@ -181,7 +181,7 @@ services:
     image: axllent/mailpit:latest
     container_name: sre-mailpit
     ports:
-      - "8025:8025"    # UI просмотра писем
+      - "127.0.0.1:8025:8025"    # UI просмотра писем
       # 1025 (SMTP) наружу не публикуем — хватает внутренней сети sre-lab
     healthcheck:
       # Встроенная проверка Mailpit: подключается к /readyz и завершается
@@ -202,7 +202,7 @@ services:
     volumes:
       - vldata:/storage
     ports:
-      - "9428:9428"
+      - "127.0.0.1:9428:9428"
     networks: [sre-lab]
 
   # ── Vector — собирает stdout всех контейнеров и шлёт в VictoriaLogs ──
@@ -226,13 +226,13 @@ services:
       - ./tempo/tempo.yaml:/etc/tempo.yaml:ro
       - tempodata:/var/tempo
     ports:
-      - "3200:3200"   # Tempo API (используется Grafana)
+      - "127.0.0.1:3200:3200"   # Tempo API (используется Grafana)
       # Внешние OTLP-порты вынесены на гостевые (3117/3118), потому что
       # 4317/4318 теперь заняты OTel Collector, который принимает трафик от
       # приложений и забирает трейсы у Tempo внутрь сети. Внутренние порты
       # 4317/4318 у Tempo остаются для коллектора.
-      - "3117:4317"   # OTLP gRPC (гостевой; внутренний — для коллектора)
-      - "3118:4318"   # OTLP HTTP (гостевой; внутренний — для коллектора)
+      - "127.0.0.1:3117:4317"   # OTLP gRPC (гостевой; внутренний — для коллектора)
+      - "127.0.0.1:3118:4318"   # OTLP HTTP (гостевой; внутренний — для коллектора)
     networks: [sre-lab]
 
   # ── 7b. OTel Collector: приём OTLP от приложений → экспорт трейсов в
@@ -244,8 +244,8 @@ services:
     volumes:
       - ./otel-collector/otel-collector.yaml:/etc/otel-collector.yaml:ro
     ports:
-      - "4317:4317"   # OTLP gRPC — сюда шлют трейсы приложения
-      - "4318:4318"   # OTLP HTTP — сюда шлют трейсы приложения
+      - "127.0.0.1:4317:4317"   # OTLP gRPC — сюда шлют трейсы приложения
+      - "127.0.0.1:4318:4318"   # OTLP HTTP — сюда шлют трейсы приложения
     depends_on:
       - tempo
       - victoriametrics
@@ -267,7 +267,7 @@ services:
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafanadata:/var/lib/grafana
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       - victoriametrics
       - victorialogs

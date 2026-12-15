@@ -487,6 +487,14 @@ func main() {
 		}
 		ctx, span := tracer.Start(r.Context(), "checkout.process")
 		defer span.End()
+		started := time.Now()
+		result := "internal_error"
+		defer func() {
+			bizMetrics.CheckoutAttempts.WithLabelValues(result).Inc()
+			bizMetrics.CheckoutDuration.WithLabelValues(result).Observe(time.Since(started).Seconds())
+			span.SetAttributes(attribute.String("checkout.result", result))
+			obs.WithTrace(ctx, logger).Info("checkout completed", "request_id", obs.RequestIDFromContext(ctx), "result", result)
+		}()
 
 		log := obs.WithTrace(ctx, logger)
 		requestID := obs.RequestIDFromContext(ctx)
@@ -498,6 +506,7 @@ func main() {
 		if !ok {
 			log.Warn("checkout_failed",
 				"request_id", requestID, "reason", "unauthenticated")
+			result = "invalid_request"
 			http.Error(w, "authentication required", http.StatusUnauthorized)
 			return
 		}
@@ -505,6 +514,7 @@ func main() {
 
 		var req checkoutRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.Items) == 0 {
+			result = "invalid_request"
 			http.Error(w, "empty or invalid cart", http.StatusBadRequest)
 			return
 		}
@@ -516,10 +526,12 @@ func main() {
 		if err != nil {
 			log.Warn("checkout failed: unknown product in cart",
 				"request_id", requestID, "error", err)
+			result = "invalid_request"
 			http.Error(w, "one of the products no longer exists", http.StatusBadRequest)
 			return
 		}
 		if totalCents <= 0 {
+			result = "invalid_request"
 			http.Error(w, "empty cart", http.StatusBadRequest)
 			return
 		}
@@ -537,6 +549,7 @@ func main() {
 		reserveSpan.End()
 		if err != nil {
 			if errors.Is(err, store.ErrInsufficientStock) {
+				result = "out_of_stock"
 				bizMetrics.OrdersBlockedByStock.Inc()
 				reserveSpan.SetStatus(codes.Error, "insufficient stock")
 				log.Warn("order_blocked_low_stock",
@@ -625,6 +638,15 @@ func main() {
 			return
 		}
 
+		result = "paid"
+		if payErr != nil {
+			var decline *payment.BusinessDecline
+			if errors.As(payErr, &decline) {
+				result = "card_declined"
+			} else {
+				result = "payment_error"
+			}
+		}
 		w.Header().Set("Content-Type", "application/json")
 		if status == "failed" {
 			w.WriteHeader(http.StatusPaymentRequired) // 402 — заказ создан, но оплата не прошла
