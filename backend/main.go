@@ -605,24 +605,33 @@ func main() {
 				)
 			}
 			span.SetStatus(codes.Error, "checkout: "+failureReason)
-		} else {
-			log.Info("checkout succeeded",
-				"request_id", requestID,
-				"payment_id", paymentID,
-				"total_cents", totalCents,
-				"item_count", len(pricedItems),
-			)
 		}
 
 		// ── Заказ сохраняется в любом случае — и успешный, и неудачный,
 		// чтобы в БД была полная история попыток оформления заказа.
 		saveCtx, saveSpan := tracer.Start(ctx, "orders.save")
 		order, err := db.CreateOrder(saveCtx, user.ID, pricedItems, totalCents, status, paymentID, failureReason, requestID)
-		saveSpan.End()
 		if err != nil {
-			log.Error("failed to save order", "request_id", requestID, "error", err)
+			saveSpan.RecordError(err)
+			saveSpan.SetStatus(codes.Error, "failed to save order")
+			saveSpan.End()
+			span.SetStatus(codes.Error, "checkout: failed to save order")
+			log.Error("failed to save order", "request_id", requestID,
+				"payment_id", paymentID, "payment_status", status, "error", err)
 			http.Error(w, "internal error", http.StatusInternalServerError)
 			return
+		}
+		saveSpan.End()
+
+		// Payment success alone does not mean checkout succeeded: persist first.
+		if status == "paid" {
+			log.Info("checkout succeeded",
+				"request_id", requestID,
+				"order_id", order.ID,
+				"payment_id", paymentID,
+				"total_cents", totalCents,
+				"item_count", len(pricedItems),
+			)
 		}
 
 		w.Header().Set("Content-Type", "application/json")
