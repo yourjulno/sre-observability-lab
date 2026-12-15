@@ -96,6 +96,29 @@ python3 homework/hw3/experiment.py
 (8080 может быть занят кластером первой работы), Grafana: http://localhost:3000,
 vmalert: http://localhost:8880, Alertmanager: http://localhost:9093.
 
+Для этого прогона используется минимальный стенд: API, PostgreSQL,
+VictoriaMetrics, vmalert, Alertmanager, alertreceiver, Mailpit и Tempo.
+Из-за медленной загрузки больших образов frontend, Grafana, Vector и
+Collector не запускаются. Логи выгружаются из stdout, трейсы отправляются
+прямо в Tempo. Dashboard добавлен в проект, но его UI в этом прогоне
+не проверяется.
+
+Воспроизвести этот вариант (нужен установленный Go):
+
+```bash
+sh homework/hw3/build-local.sh
+docker compose -p sre-hw3 -f docker-compose.yml \
+  -f homework/hw3/compose.local.yml up --no-build --no-deps -d \
+  postgres backend payment recommendations victoriametrics vmalert \
+  alertmanager alertreceiver mailpit tempo
+COMPOSE_PROJECT_NAME=sre-hw3 python3 homework/hw3/experiment.py
+python3 homework/hw3/verify_evidence.py
+```
+
+`build-local.sh` собирает те же исходники в статические Linux-бинарники
+и локальные scratch-образы. Это обход загрузки Go builder для локальной
+проверки. Обычный запуск через исходные Dockerfile остаётся доступен.
+
 Скрипт входит тестовым admin, добавляет 1000 единиц товара №1, переключает
 chaos и отправляет одну покупку примерно раз в три секунды. Нагрузка маленькая,
 данные учебные. При завершении и исключении chaos выключается через `finally`.
@@ -111,7 +134,7 @@ TOKEN=$(curl -s http://127.0.0.1:8081/api/session \
 curl -s http://127.0.0.1:8081/api/orders \
   -H "X-Session-Token: $TOKEN" -H 'X-Request-ID: hw3-manual' \
   -H 'Content-Type: application/json' \
-  -d '{"items":[{"product_id":1,"qty":1}]}'
+  -d '{"items":[{"product_id":1,"quantity":1}]}'
 
 curl -s http://127.0.0.1:8083/admin/chaos \
   -H 'Content-Type: application/json' \
@@ -143,6 +166,11 @@ curl -s -H 'Accept: application/json' http://127.0.0.1:3200/api/traces/TRACE_ID
 ## Проверки и улики
 
 Результаты живого эксперимента будут записаны после завершения запуска.
+Go-тесты: [go-tests.log](evidence/go-tests.log).
+Первые HTTP-проверки: [preflight.json](evidence/preflight.json) (401, 400,
+409, paid и card_declined; в каждом случае ровно один инкремент).
+[Первый CI-прогон](https://github.com/yourjulno/sre-observability-lab/actions/runs/49637001798) прошёл: тесты и сборка backend, тесты alertreceiver,
+проверки PromQL и конфигурации Alertmanager.
 Автопроверки:
 
 ```bash

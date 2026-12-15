@@ -1,0 +1,42 @@
+[
+  {
+    "case": "unauthenticated",
+    "http_status": 401,
+    "delta": {
+      "invalid_request": 1.0
+    },
+    "response": "authentication required\n"
+  },
+  {
+    "case": "empty-cart",
+    "http_status": 400,
+    "delta": {
+      "invalid_request": 1.0
+    },
+    "response": "empty or invalid cart\n"
+  },
+  {
+    "case": "stock",
+    "http_status": 409,
+    "delta": {
+      "out_of_stock": 1.0
+    },
+    "response": "insufficient stock\n"
+  },
+  {
+    "case": "paid",
+    "http_status": 200,
+    "delta": {
+      "paid": 1.0
+    },
+    "response": "{\"order\":{\"id\":1,\"user_id\":1,\"status\":\"paid\",\"total_cents\":129900,\"payment_id\":\"pay_262c9ad6\",\"items\":[{\"product_id\":1,\"name\":\"Error Budget Jar\",\"quantity\":1,\"price_cents\":129900}],\"created_at\":\"2026-12-15T20:20:44.718089Z\"}}\n"
+  },
+  {
+    "case": "card",
+    "http_status": 402,
+    "delta": {
+      "card_declined": 1.0
+    },
+    "response": "{\"order\":{\"id\":2,\"user_id\":1,\"status\":\"failed\",\"total_cents\":129900,\"failure_reason\":\"card_declined\",\"items\":[{\"product_id\":1,\"name\":\"Error Budget Jar\",\"quantity\":1,\"price_cents\":129900}],\"created_at\":\"2026-12-15T20:20:44.727229Z\"}}\n"
+  }
+]

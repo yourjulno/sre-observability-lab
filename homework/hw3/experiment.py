@@ -40,7 +40,7 @@ def chaos(kind=None):
 
 def purchase(rid, items=None):
     before = counts()
-    code, body = request(8081, '/api/orders', {'items': items or [{'product_id': 1, 'qty': 1}]}, rid)
+    code, body = request(8081, '/api/orders', {'items': items or [{'product_id': 1, 'quantity': 1}]}, rid)
     after = counts()
     delta = {k: after[k]-before[k] for k in after if after[k] != before[k]}
     assert sum(delta.values()) == 1, delta
@@ -71,6 +71,15 @@ def phase(name, seconds, traffic=True):
 if __name__ == '__main__':
     if (OUT / 'requests.jsonl').exists():
         raise SystemExit('Move previous evidence before repeating the experiment')
+    for attempt in range(60):
+        try:
+            if request(8081, '/healthz')[0] == 200 and request(8880, '/api/v1/rules')[0] == 200:
+                break
+        except (OSError, ValueError):
+            pass
+        time.sleep(2)
+    else:
+        raise SystemExit('Backend or vmalert not ready after 120 seconds')
     TOKEN = json.loads(request(8081, '/api/session', {'name': 'admin'})[1])['token']
     request(8081, '/admin/products/1/restock', {'qty': 1000})
     try:
@@ -79,6 +88,8 @@ if __name__ == '__main__':
         phase('normal', 30)
         # Warm-up also covers a complete 2 minute quiet observation window.
         phase('quiet', 135, False)
+        purchase('hw3-pre-technical-paid')
+        time.sleep(10)
         chaos('issuer_timeout')
         phase('technical', 150)
         chaos()
