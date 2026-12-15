@@ -164,3 +164,114 @@ tests:
   - eval_time: 3m
     alertname: CheckoutCardsDeclined
     exp_alerts: []
+- name: single card decline
+  interval: 5s
+  input_series:
+  - series: backend_checkout_attempts_total{result="paid"}
+    values: 0+10x60
+  - series: backend_checkout_attempts_total{result="payment_error"}
+    values: 0+0x60
+  - series: backend_checkout_attempts_total{result="card_declined"}
+    values: 0+0x11 1+0x48
+  - series: backend_checkout_attempts_total{result="out_of_stock"}
+    values: 0+0x60
+  - series: backend_checkout_attempts_total{result="invalid_request"}
+    values: 0+0x60
+  - series: backend_checkout_attempts_total{result="internal_error"}
+    values: 0+0x60
+  - series: process_start_time_seconds{job="backend"}
+    values: -1000+0x60
+  alert_rule_test:
+  - eval_time: 1m
+    alertname: CheckoutPaymentsFailing
+    exp_alerts: []
+  - eval_time: 1m
+    alertname: CheckoutZeroPurchases
+    exp_alerts: []
+  - eval_time: 1m
+    alertname: CheckoutCardsDeclined
+    exp_alerts: []
+  - eval_time: 2m
+    alertname: CheckoutPaymentsFailing
+    exp_alerts: []
+  - eval_time: 2m
+    alertname: CheckoutZeroPurchases
+    exp_alerts: []
+  - eval_time: 2m
+    alertname: CheckoutCardsDeclined
+    exp_alerts: []
+  - eval_time: 3m
+    alertname: CheckoutPaymentsFailing
+    exp_alerts: []
+  - eval_time: 3m
+    alertname: CheckoutZeroPurchases
+    exp_alerts: []
+  - eval_time: 3m
+    alertname: CheckoutCardsDeclined
+    exp_alerts: []
+- name: counter reset
+  interval: 5s
+  input_series:
+  - series: backend_checkout_attempts_total{result="paid"}
+    values: 0+10x12 0+10x47
+  - series: backend_checkout_attempts_total{result="payment_error"}
+    values: 0+0x60
+  - series: backend_checkout_attempts_total{result="card_declined"}
+    values: 0+0x60
+  - series: backend_checkout_attempts_total{result="out_of_stock"}
+    values: 0+0x60
+  - series: backend_checkout_attempts_total{result="invalid_request"}
+    values: 0+0x60
+  - series: backend_checkout_attempts_total{result="internal_error"}
+    values: 0+0x60
+  - series: process_start_time_seconds{job="backend"}
+    values: -1000+0x60
+  alert_rule_test:
+  - eval_time: 1m
+    alertname: CheckoutPaymentsFailing
+    exp_alerts: []
+  - eval_time: 1m
+    alertname: CheckoutZeroPurchases
+    exp_alerts: []
+  - eval_time: 1m
+    alertname: CheckoutCardsDeclined
+    exp_alerts: []
+  - eval_time: 2m
+    alertname: CheckoutPaymentsFailing
+    exp_alerts: []
+  - eval_time: 2m
+    alertname: CheckoutZeroPurchases
+    exp_alerts: []
+  - eval_time: 2m
+    alertname: CheckoutCardsDeclined
+    exp_alerts: []
+  - eval_time: 3m
+    alertname: CheckoutPaymentsFailing
+    exp_alerts: []
+  - eval_time: 3m
+    alertname: CheckoutZeroPurchases
+    exp_alerts: []
+  - eval_time: 3m
+    alertname: CheckoutCardsDeclined
+    exp_alerts: []
+- name: startup grace
+  interval: 5s
+  input_series:
+  - series: backend_checkout_attempts_total{result="paid"}
+    values: 0+0x60
+  - series: backend_checkout_attempts_total{result="payment_error"}
+    values: 0+10x60
+  - series: backend_checkout_attempts_total{result="card_declined"}
+    values: 0+0x60
+  - series: backend_checkout_attempts_total{result="out_of_stock"}
+    values: 0+0x60
+  - series: backend_checkout_attempts_total{result="invalid_request"}
+    values: 0+0x60
+  - series: backend_checkout_attempts_total{result="internal_error"}
+    values: 0+0x60
+  - series: process_start_time_seconds{job="backend"}
+    values: 0+0x60
+  alert_rule_test:
+  - eval_time: 1m55s
+    alertname: CheckoutZeroPurchases
+    exp_alerts: []
