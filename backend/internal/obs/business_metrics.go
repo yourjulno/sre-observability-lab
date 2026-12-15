@@ -14,6 +14,8 @@ import (
 
 // BusinessMetrics хранит бизнес-счётчики пользователей/склада/отзывов.
 type BusinessMetrics struct {
+	CheckoutAttempts *prometheus.CounterVec
+	CheckoutDuration *prometheus.HistogramVec
 	// Пользователи и сессии.
 	UserLogins     prometheus.Counter
 	UserLogouts    prometheus.Counter
@@ -64,7 +66,9 @@ func registerBM(c prometheus.Collector) {
 
 // NewBusinessMetrics создаёт и регистрирует бизнес-метрики.
 func NewBusinessMetrics() *BusinessMetrics {
-	return &BusinessMetrics{
+	b := &BusinessMetrics{
+		CheckoutAttempts:     newCounterVec("checkout_attempts_total", "Completed POST /api/orders attempts by bounded outcome.", "result"),
+		CheckoutDuration:     prometheus.NewHistogramVec(prometheus.HistogramOpts{Namespace: "backend", Name: "checkout_duration_seconds", Help: "Checkout duration by outcome.", Buckets: []float64{0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10}}, []string{"result"}),
 		UserLogins:           newCounter("user_logins_total", "Сколько раз пользователи вошли (вход по имени)."),
 		UserLogouts:          newCounter("user_logouts_total", "Сколько раз пользователи вышли."),
 		ActiveSessions:       newGauge("active_sessions", "Число активных in-memory сессий."),
@@ -79,6 +83,12 @@ func NewBusinessMetrics() *BusinessMetrics {
 		ReviewRejected:       newCounter("reviews_rejected_total", "Отзывы, отклонённые валидацией (рейтинг/пустой комментарий)."),
 		ReviewRating:         newCounterVec("reviews_by_rating_total", "Опубликованные отзывы по оценке.", "rating"),
 	}
+	registerBM(b.CheckoutDuration)
+	for _, result := range []string{"paid", "card_declined", "payment_error", "out_of_stock", "invalid_request", "internal_error"} {
+		b.CheckoutAttempts.WithLabelValues(result)
+		b.CheckoutDuration.WithLabelValues(result)
+	}
+	return b
 }
 
 // UpdateGaugeCount обновляет датчик активных сессий текущим значением.

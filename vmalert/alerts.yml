@@ -174,3 +174,45 @@ groups:
         annotations:
           title: "Конвейер алертинга жив"
           description: "Постоянно горящий алерт: пропажа его уведомлений означает поломку vmalert/Alertmanager."
+
+  - name: checkout
+    rules:
+      - alert: CheckoutPaymentsFailing
+        expr: |
+          (sum(rate(backend_checkout_attempts_total{result="payment_error"}[1m]))
+          / clamp_min(sum(rate(backend_checkout_attempts_total[1m])), 0.000001) > 0.2)
+          and (sum(increase(backend_checkout_attempts_total[1m])) >= 5)
+        for: 15s
+        labels:
+          severity: critical
+          service: backend
+        annotations:
+          title: "Checkout: technical payment failures exceed 20%"
+          description: "At least 5 attempts/min; inspect payment traces and bank/DB errors."
+          runbook_url: "https://github.com/yourjulno/sre-observability-lab/blob/hw3-checkout-observability/homework/hw3/runbook.md"
+      - alert: CheckoutZeroPurchases
+        expr: |
+          (sum(increase(backend_checkout_attempts_total{result="paid"}[2m])) == 0)
+          and (sum(increase(backend_checkout_attempts_total[2m])) > 0)
+          and (time() - max(process_start_time_seconds{job="backend"}) >= 120)
+        for: 0s
+        labels:
+          severity: critical
+          service: backend
+        annotations:
+          title: "Checkout: no paid orders for 2 minutes despite attempts"
+          description: "Inspect checkout outcomes, stock and payment; do not retry charges blindly."
+          runbook_url: "https://github.com/yourjulno/sre-observability-lab/blob/hw3-checkout-observability/homework/hw3/runbook.md"
+      - alert: CheckoutCardsDeclined
+        expr: |
+          (sum(rate(backend_checkout_attempts_total{result="card_declined"}[1m]))
+          / clamp_min(sum(rate(backend_checkout_attempts_total[1m])), 0.000001) > 0.5)
+          and (sum(increase(backend_checkout_attempts_total[1m])) >= 10)
+        for: 1m
+        labels:
+          severity: warning
+          service: backend
+        annotations:
+          title: "Checkout: more than half of cards declined"
+          description: "Sustained business declines; investigate payment contract and test traffic."
+          runbook_url: "https://github.com/yourjulno/sre-observability-lab/blob/hw3-checkout-observability/homework/hw3/runbook.md"

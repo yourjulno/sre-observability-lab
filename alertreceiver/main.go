@@ -35,7 +35,8 @@ type alert struct {
 
 // webhookBody — конверт webhook-приёмника Alertmanager.
 type webhookBody struct {
-	Alerts []alert `json:"alerts"`
+	Receiver string  `json:"receiver"`
+	Alerts   []alert `json:"alerts"`
 }
 
 // newHandler собирает HTTP-маршруты сервиса. Вынесено в отдельную функцию,
@@ -60,6 +61,7 @@ func newHandler(logger *slog.Logger) http.Handler {
 			}
 			logger.Info("alert_notification",
 				"status", status,
+				"receiver", body.Receiver,
 				"alertname", a.Labels["alertname"],
 				"severity", a.Labels["severity"],
 				"service", a.Labels["service"],

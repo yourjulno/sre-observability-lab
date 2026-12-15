@@ -16,7 +16,7 @@ func TestAlertHandler(t *testing.T) {
 
 		mux := newHandler(logger)
 
-		body := `{"alerts":[{"status":"firing","labels":{"alertname":"TargetDown","severity":"critical","service":"backend"},"annotations":{"title":"t","description":"d"}}]}`
+		body := `{"receiver":"ticket-webhook","alerts":[{"status":"firing","labels":{"alertname":"TargetDown","severity":"critical","service":"backend"},"annotations":{"title":"t","description":"d"}}]}`
 		req := httptest.NewRequest(http.MethodPost, "/alert", strings.NewReader(body))
 		rr := httptest.NewRecorder()
 		mux.ServeHTTP(rr, req)
@@ -30,6 +30,9 @@ func TestAlertHandler(t *testing.T) {
 		}
 		if !strings.Contains(out, "TargetDown") {
 			t.Errorf("log does not contain alertname TargetDown: %q", out)
+		}
+		if !strings.Contains(out, "receiver=ticket-webhook") {
+			t.Errorf("receiver missing: %s", out)
 		}
 		if !strings.Contains(out, "firing") {
 			t.Errorf("log does not contain status firing: %q", out)
